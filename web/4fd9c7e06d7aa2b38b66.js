@@ -1,0 +1,63 @@
+// Connects the page to the phone: the same names the page already uses, backed by Android.
+{
+// ---- a second copy of your progress, kept by the phone itself. Whichever is newer wins.
+{const N=window.Native,L=localStorage,P=Storage.prototype,set=P.setItem,del=P.removeItem,mine=k=>String(k).startsWith('otra');let t=0;
+try{const k=JSON.parse(N.kept()||'null');if(k&&k.at>Number(L.getItem('otra-at')||0)){for(const x of Object.keys(L))if(mine(x)&&!(x in k.d))del.call(L,x);for(const x in k.d)set.call(L,x,k.d[x]);set.call(L,'otra-at',String(k.at))}}catch{}
+const keep=()=>{clearTimeout(t);t=0;const d={},at=Date.now();for(const x of Object.keys(L))if(mine(x)&&x!=='otra-at')d[x]=L.getItem(x);if(!d.otra)return;set.call(L,'otra-at',String(at));N.keep(JSON.stringify({at,d}))};
+const soon=()=>{t||=setTimeout(keep,120)};
+P.setItem=function(k,v){set.call(this,k,v);if(this===L&&mine(k))soon()};P.removeItem=function(k){del.call(this,k);if(this===L&&mine(k))soon()};
+window.__keepNow=()=>{if(t)keep()};if(L.getItem('otra')&&!N.kept())keep()}
+const N=window.Native,H={s:[],p:[],f:[]},fire=(k,v)=>H[k].forEach(h=>h(v));let seq=0;
+// ---- mic. One listen = one thing said. A call re-opens it on your turn, so it never hears the character.
+let hints='[]',on=0,live=0,kept=0,paused=0,part='',go=null,timer=0;
+// After a pause many phones start their running transcript again from nothing. Notice that, and keep what came before.
+let head='',cur='',at=0,deaf=0,lastWord=0,tryN=0;
+const W=t=>String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9 ]+/g,' ').split(/\s+/).filter(Boolean),
+ glue=(a,b)=>(a+' '+b).replace(/\s+/g,' ').trim(),alike=(a='',b='')=>a===b||(a.length>2&&a.slice(0,3)===b.slice(0,3)),
+ holds=(b,a)=>a.length?a.filter(w=>b.some(x=>alike(w,x))).length/a.length:1;
+const fresh=()=>{head='';cur='';at=0};
+function running(t){const a=W(cur),b=W(t),gap=Date.now()-at,same=alike(a[0],b[0]);
+  if(a.length&&holds(b,a)<.6&&((!same&&(gap>600||b.length<=a.length/2))||(same&&gap>600&&b.length<a.length)))head=glue(head,cur);
+  cur=t;at=lastWord=Date.now();return glue(head,cur)}
+function settled(t,alts){const h=W(head),a=W(cur),b=W(t);let whole=t,pre='';if(t)lastWord=Date.now();
+  if(!t)whole=glue(head,cur);
+  else if(h.length){if(holds(b,h)<.6)pre=head}
+  else if(a.length>1&&b.length<a.length*.6){if(holds(a,b)>=.99)whole=cur;else pre=cur}
+  if(pre)whole=glue(pre,t);fresh();return[whole,(alts||[]).map(x=>pre&&holds(W(x),W(pre))<.6?glue(pre,x):x)]}
+const idle=reason=>{on=0;live=0;clearTimeout(timer);if(!window.__keep)N.awake(false);fire('s',{state:'idle',reason})};
+const reopen=ms=>{clearTimeout(timer);timer=setTimeout(()=>{if(on&&live&&!paused)N.listen(hints)},ms)};
+const dictation={
+  start(o={}){on=1;tryN=0;kept=0;live=o.live?1:0;paused=0;part='';fresh();deaf=0;hints=JSON.stringify(o.hints||[]);N.awake(true);fire('s',{state:'starting'});N.listen(hints);
+    return new Promise((ok,no)=>{go={ok,no}})},
+  async stop(){N.stopListen();if(on)idle('stopped')},
+  more(){if(on&&!live){kept=1;part='';fresh();N.listen(hints)}},
+  hint(l){hints=JSON.stringify((l||[]).slice(0,40))},
+  // forget everything said so far and listen from the top
+  again(){if(!on)return;kept=0;part='';fresh();deaf=1;clearTimeout(timer);N.stopListen();fire('s',{state:'starting'});N.listen(hints)},
+  pause(){paused=1;clearTimeout(timer);N.stopListen()},
+  resume(){paused=0;if(on)N.listen(hints)},
+  onState:h=>H.s.push(h),onPartial:h=>H.p.push(h),onFinal:h=>H.f.push(h)};
+// ---- voice
+const say={};
+Object.defineProperty(window,'speechSynthesis',{configurable:true,value:{getVoices:()=>N.hasVoice()?[{lang:'es-MX'},{lang:'en-US'}]:[],cancel(){for(const k in say)delete say[k];N.hush()},speak(u){const id='u'+(++seq);say[id]=u;N.speakAs(id,u.text,u.rate||1,u.who||'',!!u.male,u.lang||'')}}});
+window.SpeechSynthesisUtterance=function(t){this.text=t;this.rate=1};
+window.__ev=e=>{
+  if(e.type==='ear-ready'){deaf=0;setTimeout(()=>{if(on)tryN=0},4000);go?.ok();go=null;if(on)fire('s',{state:'listening'})}
+  else if(e.type==='partial'){if(on&&!paused&&!deaf){part=running(e.text);fire('p',{text:part})}}
+  else if(e.type==='talking'){if(on&&!paused&&!deaf)window.__talking?.()}
+  else if(e.type==='final'){if(!on||paused||deaf)return;const[t,al]=settled(e.text||'',e.alts);part='';fire('p',{text:''});if(t)fire('f',{text:' '+t,alts:al.filter(x=>x&&x!==t)});if(live)reopen(80);else if(!t&&!kept)idle('silence')}
+  else if(e.type==='ear-error'){const c=e.code;if(c!==6&&c!==7)window.__jot?.('mic error '+c);if(deaf){deaf=0;if(on)setTimeout(()=>{if(on&&!paused)N.listen(hints)},200);return} // it failed before it even opened: try again, don't go silent
+    if(kept&&on&&!live){if(window.__quiet?.(Date.now()-lastWord))setTimeout(()=>{if(on&&kept&&!deaf)N.listen(hints)},120);return} // still inside their pause: keep the mic open
+    if((c===6||c===7)&&live&&on){go?.ok();go=null;return paused?0:reopen(150)}
+    // a blip, not the end of the call: try again a few times before saying so
+    if(live&&on&&c!==9&&c!==-1&&tryN<4){tryN++;go?.ok();go=null;return paused?0:reopen(300*tryN*tryN)}
+    tryN=0;const r=c===9?'not_granted':c===6||c===7?'silence':c===1||c===2||c===4?'offline':c===-1?'no_ears':'failed';
+    const g=go;go=null;if(on)idle(r);g?.no({code:r})}
+  else if(e.type==='level'){const m=document.getElementById('mic')||document.querySelector('.call.hear .pic');if(m)m.style.boxShadow=`0 0 0 ${Math.max(0,Math.min(26,(e.db+2)*2.4))}px #19b3a855`}
+  else if(e.type==='update')window.__upd?.();
+  else if(e.type==='live')window.__liveUp?.();
+  else if(e.type==='nudge')window.__nudged?.();
+  else if(e.type==='away'){window.__keepNow?.();if(on)idle('hidden');window.__away?.()}
+  else if(e.type==='said'){const u=say[e.id];delete say[e.id];u?.onend?.()}};
+window.claude={use:async n=>({dictation})[n]||null};
+}
