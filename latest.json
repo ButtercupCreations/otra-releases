@@ -1,1 +1,1 @@
-{"code": 19, "name": "3.4", "notes": "Chuy waits while you think, for as long as you need. He gets English questions now, even when the phone mishears the Spanish word in them.", "sha256": "c3510648fe5fa9b07c743036ee1d441621fe2652d901362fca49745022bbc590"}
+{"code": 20, "name": "3.5", "notes": "It listens properly now: word order and verb endings count, right answers don’t get corrected, and Chuy pays attention. Calls pause instead of dropping, and a half-finished thought is never sent.", "sha256": "6006b4d80c2c9f765d44b46c2992aa2542c3416d6fe5728df62314d7a47e0f69"}
