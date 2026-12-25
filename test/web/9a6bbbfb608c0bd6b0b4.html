@@ -310,7 +310,7 @@ function more(){clearTimeout(quietT);const f=$('#say'),t=f?.value.trim();if(!t)r
 function sayDone(){clearTimeout(quietT);if(!listening)return;dic.stop().then(()=>{const f=$('#say');if(f&&f.value.trim())submit()}).catch(()=>{})}
 function mic(){if(!dic)return;hush();if(listening)return sayDone();const f=$('#say');guesses=[];if(f){f.value='';f.dataset.b=''}
   dic.start({language:'es-MX',hints:expect()}).catch(e=>{if(e.code==='silence')return;if(e.code!=='stopped'&&e.code!=='dismissed')hint(micErr(e))})}
-window.__jot=t=>jot(t);window.__nothing=()=>{if(call?.st!=='hear')return;if(call.buf&&!call.part&&!midThought(call.buf)&&Date.now()-(call.wordAt||0)>Math.max(pace(),2500))return call.send?.();stuck()};window.__talking=()=>{if(call){if(call.st==='hear'&&!call.part&&call.buf&&!midThought(call.buf)){clearTimeout(quietT);quietT=setTimeout(call.send,3500);return}return liveText(call.part||'',0)}if(hfEar)return hfEar.partial('…');if(!listening)return;clearTimeout(quietT);quietT=setTimeout(sayDone,7000)};window.__quiet=ago=>{if(call||hfEar||!listening)return false;const t_=$('#say')?.value||'',left=(midThought(t_)&&(ses?.step==='scene'||ses?.q?.[ses.qi]?.k==='free')?Math.max(9000,pace()*3):pace()+(ses?.step==='scene'?0:1300))-ago;clearTimeout(quietT);quietT=setTimeout(sayDone,Math.max(300,left));return left>500};
+window.__jot=t=>jot(t);window.__nothing=()=>{if(call?.st!=='hear')return;if(call.buf&&!call.part&&!midThought(call.buf)&&Date.now()-(call.wordAt||0)>pace())return call.send?.();stuck()};window.__talking=()=>{if(call){if(call.st==='hear'&&!call.part&&call.buf&&!midThought(call.buf)){clearTimeout(quietT);quietT=setTimeout(call.send,1800);return}return liveText(call.part||'',0)}if(hfEar)return hfEar.partial('…');if(!listening)return;clearTimeout(quietT);quietT=setTimeout(sayDone,7000)};window.__quiet=ago=>{if(call||hfEar||!listening)return false;const t_=$('#say')?.value||'',left=(midThought(t_)&&(ses?.step==='scene'||ses?.q?.[ses.qi]?.k==='free')?Math.max(9000,pace()*3):pace()+(ses?.step==='scene'?0:1300))-ago;clearTimeout(quietT);quietT=setTimeout(sayDone,Math.max(300,left));return left>500};
 const hint=t=>{const h=$('#hint');if(h)h.textContent=t};
 const micBtn=()=>dic?`<button class="mic" id="mic" data-a="mic" aria-label="Speak">${IC.mic}</button>`:'';
 const askBox=(ph,btn)=>`<form class="ask" id="ask"><input id="say" autocomplete="off" autocapitalize="sentences" lang="es" placeholder="${ph}" aria-label="${ph}">${micBtn()}<button class="btn" id="go">${btn}</button></form><p class="quiet" id="hint" role="status" style="min-height:1.5em">${dic?'Tap the mic and talk. It sends when you stop.':''}</p>${micx()}`;
@@ -842,7 +842,7 @@ function keepOn(){if(!call||call.st!=='off')return;const held=call.held||'',l=se
 // still in the middle of a thought? "quiero…", "porque…" don't get sent until there's more, or you say you're done
 const HANGING=/(?:^|\s)(?:quiero|quisiera|porque|pero|y|o|un|una|unos|unas|el|la|los|las|a|al|de|del|con|sin|en|para|por|mi|mis|me|te|se|lo|voy|vas|muy|más|mas|tengo|necesito|soy|estoy|puedo|cuando|si pero|no me|me gusta|voy a|eh|em|este|mm+|the|to|and|is|my|how do you say|what does)$/i;
 const midThought=t=>{const x=t.trim().replace(/[.,!?…]+$/,'');return HANGING.test(x)&&!/(?:^|\s)(?:y t[uú]|para m[ií]|por qu[eé]|[¿]?qu[eé] (?:quieres|tienes))$/i.test(x)&&!/^(?:sí|si) quiero$/i.test(x)&&!(/(?:sí|si|no)[, ]+(?:me gusta|tengo|puedo|quiero|voy)$/i.test(x))&&!(/me gusta$/i.test(x)&&/\b(sí|si|también|tambien|no)\b/i.test(x))};
-const waitFor=(t,p)=>midThought(t)?9e5:ses?.s.hang&&(hangK??=hangKnows())&&(isEn(t)||call?.en)?1600:/^(?:oye )?(?:no entiendo|no s[eé]|qu[eé] (?:es|significa) .+|c[oó]mo se dice .+|otra vez)$/i.test(t.trim())?1600:understand(t).en&&norm(t).length>2&&!call?.en?p:norm(t).length<3||call?.en?Math.max(p,3200):Math.max(p*1.5,4500);
+const waitFor=(t,p)=>midThought(t)?9e5:ses?.s.hang&&(hangK??=hangKnows())&&(isEn(t)||call?.en)?1600:/^(?:oye )?(?:no entiendo|no s[eé]|qu[eé] (?:es|significa) .+|c[oó]mo se dice .+|otra vez)$/i.test(t.trim())?1600:shortOnes().some(x=>norm(x).join()===norm(t).join())||understand(t).en&&norm(t).length>2&&!call?.en?p:norm(t).length<3||call?.en?p+700:p+1000;
 function noEnt(){if(call?.st!=='hear')return;clearTimeout(quietT);guesses=[];jot('tapped No entiendo');call.st='think';dic.pause?.();ses.turns.push({r:'u',t:'No entiendo.'});callView();reply()}
 function hangUp(t){if(!call)return;{const x=(call.buf+' '+(call.part||'')).trim();jot('Hung up',call.st==='hear'&&x?'he hadn’t answered yet: '+x:call.st==='hear'?'mic was open, nothing heard':'')}clearTimeout(quietT);call=null;ses.live=0;hush();if(listening)dic.stop().catch(()=>{});msg='';window.Native?.ears?.(false);if(ses.s.hang)return wrap();scene();if(t)hint(t)}
 const partSay=([l,t,slow])=>l==='en'?(enV()?sayP(t,1,1):nap(300)):new Promise(ok=>utter(t,slow,ok));
@@ -852,8 +852,8 @@ function liveSay(t,r){if(!call)return;const me=call;me.show=0;me.st='talk';me.ca
   if(rec(t))clip(t,0,end).catch(()=>utter(t,0,end));else utter(t,0,end)}
 function liveHear(){if(!call)return;if(call.en){call.en=0;window.Native?.ears?.(false)}if(ses.learn){call.en=1;window.Native?.ears?.(true)}call.none=0;call.heardW='';call.st='hear';call.buf='';call.part='';call.dirty=0;callView();dic.hint(expect());dic.resume()}
 function liveText(text,fin){if(call.st!=='hear'){call.dirty=!fin&&!!text;return}if(call.dirty){if(fin||!text)call.dirty=0;return}
-  if(text&&norm(call.buf+' '+text).join()!==call.heardW){call.heardW=norm(call.buf+' '+text).join();call.wordAt=Date.now()}if(fin){call.buf+=text;call.part=''}else call.part=text;const t=(call.buf+' '+(call.part||'')).trim(),c=$('#cap');if(c)c.textContent=t;{const d=$('#cdone');if(d)d.hidden=!t;const h=$('#chelp');if(h)h.hidden=!!t}
-  if(call.fin&&!fin)return;clearTimeout(quietT);if(t)quietT=setTimeout(call.send=()=>{clearTimeout(quietT);if(call?.st!=='hear')return;call.sentAfter=call.wordAt?Math.round((Date.now()-call.wordAt)/100)/10:0;if(call.part)call.dirty=1;call.st='think';dic.pause();if(ses.hold){const a=guesses;guesses=[];return tryFix(t,a)}ses.turns.push({r:'u',t:(call.en?t:heardAs(corrected(t))).slice(0,600),alts:guesses,...(call.en?{inEn:1}:{})});guesses=[];callView();reply()},fin?waitFor(t,pace()):midThought(t)?9e5:7000)}
+  if(text&&norm(call.buf+' '+text).join()!==call.heardW){call.heardW=norm(call.buf+' '+text).join();call.wordAt=fin?Math.max(call.wordAt||0,Date.now()-1500):Date.now()}if(fin){call.buf+=text;call.part=''}else call.part=text;const t=(call.buf+' '+(call.part||'')).trim(),c=$('#cap');if(c)c.textContent=t;{const d=$('#cdone');if(d)d.hidden=!t;const h=$('#chelp');if(h)h.hidden=!!t}
+  if(call.fin&&!fin)return;clearTimeout(quietT);if(t)quietT=setTimeout(call.send=()=>{clearTimeout(quietT);if(call?.st!=='hear')return;call.sentAfter=call.wordAt?Math.round((Date.now()-call.wordAt)/100)/10:0;if(call.part)call.dirty=1;call.st='think';dic.pause();if(ses.hold){const a=guesses;guesses=[];return tryFix(t,a)}ses.turns.push({r:'u',t:(call.en?t:heardAs(corrected(t))).slice(0,600),alts:guesses,...(call.en?{inEn:1}:{})});guesses=[];callView();reply()},fin?lessAlready(waitFor(t,pace())):midThought(t)?9e5:7000)}
 function callDone(){if(call?.st==='hear'&&(call.buf||call.part)){jot('tapped I’m done');if(call.part&&dic?.finish?.()){call.fin=1;clearTimeout(quietT);quietT=setTimeout(()=>{if(call){call.fin=0;call.send?.()}},900)}else call.send?.()}}
 function callView(){if(call.st==='hear'){ses.live=0;park();ses.live=1}const s=ses.s,u=ses.turns.filter(t=>t.r==='u').at(-1),a=ses.turns.filter(t=>t.r==='a').at(-1),nm=esc(s.name.split(',')[0]);
   app.innerHTML=`<div class="call ${call.st} w"><p><b>${esc(s.t)}</b><br><span class="quiet">${s.hang?'No script. Take all the time you want, he’ll wait.':now_()?esc(now_().h):ses.goals.filter(Boolean).length+' of '+s.goals.length+' done'+(ses.goals.includes(false)?'. Next: '+esc(s.goals[ses.goals.indexOf(false)]):'')}</span></p>
@@ -1466,7 +1466,7 @@ const ASKS={
  barme:['¿Quieres ir al bar conmigo mañana?','Do you want to go to the bar with me tomorrow?','accepts declines',[['Sí, quiero ir.','Yes, I want to go.'],['Mañana no puedo.','I can’t tomorrow.']]],
  coffeeme:['¿Quieres tomar un café conmigo?','Do you want to have a coffee with me?','accepts declines no_coffee_water',[['Sí, quiero un café.','Yes, I want a coffee.']]],
  friendsgo:['¿Vas con amigos?','Are you going with friends?','',[['Sí, con mis amigos.','Yes, with my friends.'],['No, yo no.','No, not me.']]],
- when:['¿Hoy o mañana?','Today or tomorrow?','says_when',[['Hoy.','Today.'],['Mañana.','Tomorrow.']]],
+ when:['¿Hoy o mañana?','Today or tomorrow?','says_when',[['Hoy.','Today.'],['Mañana.','Tomorrow.'],['Hoy puedo.','I can today.'],['Mañana puedo.','I can tomorrow.']]],
  hour:['¿A qué hora?','What time?','says_when',[['A las diez.','At ten.']]],
  near:['¿Está cerca de aquí?','Is it near here?','',[['Sí, muy cerca.','Yes, very close.']]],
  andtomorrow:['¿Y mañana?','And tomorrow?','',[['Mañana sí puedo.','I can tomorrow.'],['Mañana no puedo.','I can’t tomorrow.']]],
@@ -1483,6 +1483,20 @@ const ASKS={
  fine:['¿Estás bien?','Are you okay?','',[['Sí, estoy bien.','Yes, I’m okay.']]],
  how:['¿Cómo estás?','How are you?','feels_good feels_bad tired',[['Estoy bien, ¿y tú?','I’m good, and you?']]],
  why:['¿Por qué?','Why?','',[['Porque sí.','Just because.']]],
+ // for the first lesson sets, when there are few words and the bar questions are used up
+ dinner:['¿Quieres comer tacos conmigo?','Do you want to eat tacos with me?','not_hungry dislikes_food',[['Sí, quiero comer tacos.','Yes, I want to eat tacos.'],['Hoy no puedo.','I can’t today.']]],
+ dancetomorrow:['¿Quieres bailar conmigo mañana?','Do you want to dance with me tomorrow?','dislikes_dancing',[['Sí, mañana puedo.','Yes, I can tomorrow.'],['Mañana no puedo.','I can’t tomorrow.']]],
+ tequila:['¿Quieres un tequila?','Do you want a tequila?','no_alcohol',[['Sí, un tequila, por favor.','Yes, a tequila, please.'],['No, gracias.','No, thanks.']]],
+ another:['¿Quieres otra chela?','Do you want another beer?','no_alcohol',[['Sí, otra chela, por favor.','Yes, another beer, please.'],['No, gracias.','No, thanks.']]],
+ bill:['¿Quieres la cuenta?','Do you want the bill?','asks_bill',[['Sí, la cuenta, por favor.','Yes, the bill, please.'],['No, quiero otra chela.','No, I want another beer.']]],
+ danceoreat:['¿Quieres bailar o comer?','Do you want to dance or eat?','',[['Quiero bailar.','I want to dance.'],['Quiero comer.','I want to eat.']]],
+ sharetaco:['¿Me das un taco?','Can you give me a taco?','',[['Sí, claro.','Yes, of course.'],['No, tengo hambre.','No, I’m hungry.']]],
+ sharebeer:['¿Puedo tomar tu chela?','Can I drink your beer?','no_alcohol',[['No, es mi chela.','No, it’s my beer.'],['Sí, claro.','Yes, of course.']]],
+ idance:['Yo quiero bailar hoy. ¿Y tú?','I want to dance today. And you?','dislikes_dancing',[['Yo también quiero bailar.','I want to dance too.'],['Hoy no puedo.','I can’t today.']]],
+ ihungry:['Tengo hambre. Quiero un taco. ¿Y tú?','I’m hungry. I want a taco. And you?','not_hungry',[['Yo también tengo hambre.','I’m hungry too.'],['No tengo hambre.','I’m not hungry.']]],
+ itomorrow:['Mañana no puedo ir al bar. ¿Y tú?','I can’t go to the bar tomorrow. And you?','',[['Mañana sí puedo.','I can tomorrow.'],['Yo no puedo.','I can’t.']]],
+ icoffee:['Yo quiero tomar un café. ¿Y tú?','I want to have a coffee. And you?','',[['Yo también quiero un café.','I want a coffee too.'],['Yo quiero una chela.','I want a beer.']]],
+ imezcal:['Yo quiero un mezcal con limón. ¿Y tú?','I want a mezcal with lime. And you?','no_alcohol',[['Yo quiero una chela.','I want a beer.'],['Un agua, por favor.','A water, please.']]],
  andyou:['¿Y tú?','And you?','',[['Yo también.','Me too.'],['Yo no.','Not me.']]],
 };
 // "¿Y tú?" after he has answered one of these himself, with a hint to match
@@ -1490,14 +1504,23 @@ for(const k of 'from live job name how drink taco likedance likesoccer partner'.
 // what a plain yes or no to his question means. He knows what he asked, so this needs no model
 const YESNO={dancemuch:'likes_dancing dances_badly',danceme:'accepts declines',likedance:'likes_dancing dislikes_dancing',likemusic:'likes_music dislikes_music',likesoccer:'likes_soccer dislikes_soccer',liketacos:'likes_food dislikes_food',likeluchas:'agrees disagrees',likeparty:'agrees disagrees',likemexico:'likes_mexico disagrees',likejob:'likes_job dislikes_job',
  hungry:'hungry not_hungry',thirsty:'thirsty disagrees',sleepy:'tired disagrees',taco:'orders_taco not_hungry',beer:'orders_beer no_alcohol',coffee:'orders_other no_coffee_water',mezcal:'orders_other no_alcohol',watercoffee:'orders_other no_coffee_water',lime:'order_detail order_detail',ice:'order_detail order_detail',more:'wants_more disagrees',card:'order_detail order_detail',
- first:'visit_length disagrees',often:'visit_length disagrees',friend:'agrees disagrees',out:'going_out staying_in',tomorrowout:'going_out staying_in',match:'accepts declines',matchme:'accepts declines',barme:'accepts declines',coffeeme:'accepts declines',friendsgo:'agrees disagrees',near:'agrees disagrees',andtomorrow:'accepts declines',partner:'has_partner no_partner',liked:'agrees disagrees',centeryesterday:'did_yesterday disagrees',fine:'feels_good feels_bad',
+ first:'visit_length disagrees',often:'visit_length disagrees',friend:'agrees disagrees',out:'going_out staying_in',tomorrowout:'going_out staying_in',match:'accepts declines',matchme:'accepts declines',barme:'accepts declines',coffeeme:'accepts declines',friendsgo:'agrees disagrees',near:'agrees disagrees',andtomorrow:'accepts declines',partner:'has_partner no_partner',liked:'agrees disagrees',centeryesterday:'did_yesterday disagrees',dinner:'accepts declines',dancetomorrow:'accepts declines',tequila:'orders_other no_alcohol',another:'orders_beer disagrees',bill:'asks_bill disagrees',sharetaco:'agrees disagrees',sharebeer:'agrees disagrees',idance:'accepts declines',ihungry:'hungry not_hungry',itomorrow:'agrees disagrees',icoffee:'orders_other no_coffee_water',imezcal:'orders_other no_alcohol',fine:'feels_good feels_bad',
  and_likedance:'likes_dancing dislikes_dancing',and_likesoccer:'agrees disagrees',and_partner:'has_partner no_partner',and_taco:'orders_taco not_hungry'};
 // questions that make no sense once she has said one of these words
 const SAIDIT={when:/\b(hoy|manana|noche|ayer)\b/,hour:/\ba las?\b/,friendsgo:/\bcon\b/,where:/\ben\b/,andtomorrow:/\bmanana\b/,happened:/\b(perdi|trabaj\w*|porque|no llego)\b/,near:/\b(cerca|lejos|centro)\b/,theirname:/\bllama\b/,why:/\bporque\b/,tomorrowout:/\bmanana\b/,out:/\bhoy\b/,dancemuch:/\bmucho\b/,lime:/\b(limon|sal|cafe|agua)\b/,more:/\bnada\b/,and_how:/\b(bien|mal|estoy|cansad[oa])\b/};
+// and these once she has brought it up anywhere in the chat, to order it or to turn it down
+const DRANK=/\b(chelas?|cervezas?|cheves?|cafes?|aguas?|mezcal|mezcales|tequilas?|refrescos?)\b/,BEER=/\b(chelas?|cervezas?|cheves?)\b/,COFFEE=/\bcafes?\b/,ATE=/\bhambre\b|\b(quiero|dame|das|comer) (\w+ )?tacos?\b/,STRONG=/\b(mezcal|mezcales|tequilas?)\b/,DANCE=/\bbailar\b/;
+const DONE={drink:DRANK,thirsty:DRANK,beer:BEER,coffee:COFFEE,watercoffee:DRANK,coffeeme:COFFEE,icoffee:COFFEE,mezcal:STRONG,tequila:STRONG,imezcal:STRONG,hungry:ATE,taco:ATE,ihungry:ATE,idance:DANCE,dinner:ATE};
+// and these only make sense after she has said this
+const NEEDS={another:/\bquiero (\w+ )*(chela|cerveza)\b|\b(chela|cerveza) por favor\b/,bill:DRANK,dancetomorrow:DANCE,sharebeer:/\b(quiero|dame|das|otra|una) (\w+ )*(chela|cerveza)\b/,sharetaco:/\btacos?\b/};
+// not in the same breath as the order
+const LATER=['another','bill'];
+// two ways of asking the same thing: once is enough
+const SAME=[['hungry','ihungry'],['taco','ihungry','dinner'],['coffee','icoffee','watercoffee'],['mezcal','tequila','imezcal'],['danceme','idance','danceoreat'],['barme','itomorrow'],['andtomorrow','itomorrow']];
 // these are also pointless when his own question already said it
 const HESAID=['when','andtomorrow','near'];
 // a change of subject for when the good follow-ups are used up
-const CHANGEUP='from live job hungry drink first likedance likemusic likesoccer liketacos how out often likemexico friend likeluchas likeparty tomorrowout thirsty sleepy centeryesterday ateyesterday partner taco coffee danceme when'.split(' ');
+const CHANGEUP='from live job hungry drink first likedance likemusic likesoccer liketacos how out often likemexico friend likeluchas likeparty tomorrowout thirsty sleepy centeryesterday ateyesterday partner taco coffee danceme danceoreat sharebeer sharetaco dinner ihungry barme mezcal another dancetomorrow itomorrow idance tequila icoffee imezcal bill'.split(' ');
 
 // group: [what the model is told it means, [his reaction, English, 'questions that follow it']...]
 const LINES={
@@ -1569,6 +1592,8 @@ const LINES={
  thanks:['they only say thank you',['De nada.','You’re welcome.','more hungry from']],
  goodbye:['they say goodbye or are leaving',['¡Nos vemos!','See you!','andtomorrow'],['¡Ay, no!','Oh no!','andtomorrow when']],
  learning_spanish:['they are learning Spanish or speak only a little',['¡Muy bien!','Very good!','from first'],['¡Qué padre!','How cool!','from first'],['¿Sí? ¡Qué padre!','Yeah? How cool!','from'],['¡Ah, sí! No pasa nada.','Oh, yes! No worries.','hungry']],
+ // no description: the model never picks this one, brainMeans() spots it
+ so_so:['',['¿Más o menos?','So-so?','why whatlike'],['No pasa nada.','No worries.','*'],['Está bien.','That’s fine.','*'],['¡Ah, sí!','Oh, yes!','*']],
  unclear:['the words make no sense together, probably misheard by the microphone',['¿Cómo? Otra vez, por favor.','What? Again, please.',''],['Perdón, no entiendo. ¿Otra vez?','Sorry, I don’t understand. Again?',''],['Ay, perdón... ¿Qué?','Oh, sorry... What?',''],['¿Ah?','Huh?','']],
  other:['clear, but none of the above',['¿Neta?','Really?','why'],['¿Sí?','Yeah?','why'],['¡Ah, sí!','Oh, yes!','hungry drink likedance']],
 };
@@ -1576,7 +1601,7 @@ const SORT=`Nacho, a bartender in Mexico City, is chatting with someone learning
 It came through a microphone: question marks are missing and words may be misheard, so go by the likely meaning. "tengo, quiero, me gusta" is about themselves. "tienes, quieres, te gusta" is a question to Nacho.
 If they only say yes or no, use what Nacho just said. If they say two things, choose the one that matters more for his reply, and a question to Nacho always matters most. Answer with one group name and nothing else.
 
-${Object.entries(LINES).map(([k,v])=>k+': '+v[0]).join('\n')}`;
+${Object.entries(LINES).filter(([,v])=>v[0]).map(([k,v])=>k+': '+v[0]).join('\n')}`;
 // ---------- Nacho on the phone's own model (test build only; model/adapt.py puts this and lines.js in the page)
 // The model only decides what she meant. What he says comes from lines.js, so it is always correct Spanish.
 // The lessons pick any new word, hangKnows() decides which lines she can read, slip() still corrects her,
@@ -1603,22 +1628,30 @@ function brainSoon(me){const out={};let ahead=0;
 // Which words in t she hasn't met. "gustó" is not "gusto": an accent on the end is a different word
 function unmet(t,W,said){return[...new Set(toks(t).filter(w=>{const n=norm(w)[0];return!(w==='ay'||w==='ah'||W.has(w)||said.has(n)||hangK.has(n)&&!/[áéíó]$/.test(w)||NAMES.some(z=>norm(z)[0]===n))}))]}
 
+const saidAll=(me,said='')=>(me.turns||[]).filter(t=>t.r==='u').map(t=>norm(t.t).join(' ')).concat(norm(said).join(' ')).join(' / ');
+// what the mic makes of a slip of the tongue, or of "con sal"
+const tidy=t=>t.replace(/\b(?:conmigo|contigo)\s+(conmigo|contigo)\b/gi,'$1').replace(/\bconsola\s+(?=con sal\b)/gi,'').replace(/\b(tequila|mezcal|chela|lim[oó]n|cerveza) consola\b/gi,'$1 con sal');
+// his hello is a scripted line: remember what it asked, so he doesn't ask it again and a plain "sí" makes sense
+function noteAsk(me,es){const k=Object.keys(ASKS).find(k=>!/^and/.test(k)&&es.endsWith(ASKS[k][0]));if(k){(me.asked??=[]).push(k);me.lq=k;me.byAI=1}}
+// how much longer to wait, counting from the last word and not from when the phone passed it on
+const lessAlready=w=>w>6e4?w:Math.max(250,w-(Date.now()-(call?.wordAt||0)));
 // The line to say for a group: words she knows, a question that is still open, and nothing he just said.
-function readyLine(me,k,said,canNew){const W=brainWords(),own=new Set(norm(said)),soon=canNew?brainSoon(me):{},asked=me.asked||[],heard=new Set(me.heard||[]),late=(me.reacts||[]).slice(-3),out=[];
+function readyLine(me,k,said,canNew){const W=brainWords(),own=new Set(norm(said)),soon=canNew?brainSoon(me):{},asked=me.asked||[],heard=new Set(me.heard||[]),late=(me.reacts||[]).slice(-3),out=[],all=saidAll(me,said),over=q=>!!DONE[q]?.test(all)||!!NEEDS[q]&&!NEEDS[q].test(all)||LATER.includes(q)&&DRANK.test(all.split(' / ').slice(-3).join(' '))||LATER.includes(q)&&/^(orders|wants)_/.test(k),alike=q=>SAME.some(s=>s.includes(q)&&s.some(x=>x!==q&&asked.includes(x)));
   if(about.name)heard.add('says_name');
-  const text=norm(said).join(' '),his=norm(ASKS[me.lq]?.[0]||'').join(' '),likes=/\b(gustan?|encantan?)\b/.test(text)||/^(and_)?like/.test(me.lq||''),open=q=>!asked.includes(q)&&!(SAIDIT[q]||SAIDIT[q.replace('and_','')])?.test(HESAID.includes(q)?text+' '+his:text)&&!ASKS[q][2].split(' ').some(x=>heard.has(x)),
+  const text=norm(said).join(' '),his=norm(ASKS[me.lq]?.[0]||'').join(' '),likes=/\b(gustan?|encantan?)\b/.test(text)||/^(and_)?like/.test(me.lq||''),open=q=>!asked.includes(q)&&!over(q)&&!alike(q)&&!(SAIDIT[q]||SAIDIT[q.replace('and_','')])?.test(HESAID.includes(q)?text+' '+his:text)&&!ASKS[q][2].split(' ').some(x=>heard.has(x)),
     add=(r,q,far)=>{const a=ASKS[q],es=a?r[0]+' '+a[0]:r[0],en=a?r[1]+' '+a[1]:r[1],m=unmet(es,W,own);if(m.length>1||m.length&&!soon[m[0]]||es===me.mine||slip(es)||/^¡A mí también/.test(r[0])&&!likes||/^¡Yo también!/.test(r[0])&&likes)return;
       out.push({es,en,q,r:r[0],nw:m.length?soon[m[0]]:null,p:far+(late.includes(r[0])?3:0)-(m.length?2:0)+Math.random()*1.5})},
     rows=LINES[k].slice(1);
   for(const[ri,r]of rows.entries()){if(r[2]==='*')continue;const qs=r[2]?r[2].split(' '):[];if(!qs.length)add(r,'',k==='unclear'?0:12);qs.forEach((q,i)=>{if(q==='andyou'||open(q))add(r,q,i*.7+ri*.6)})}
   // his good follow-ups are used up: react, then change the subject on purpose
   if(!out.some(x=>x.q)&&k!=='unclear')for(const r of rows)CHANGEUP.filter(x=>open(x)&&!ASKS[x][2].split(' ').includes(k)).slice(0,8).forEach((q,i)=>add([r[0]+(W.has('oye')?' Oye,':''),r[1]+(W.has('oye')?' Hey,':'')],q,5+i*.5));
-  if(!out.length)for(const r of rows)[...new Set((r[2].replace('*','')+' hungry drink likedance taco coffee').split(' ').filter(Boolean))].forEach(q=>add(r,q,9+asked.lastIndexOf(q)+(SAIDIT[q]?.test(text)?50:0)));
+  if(!out.length)for(const r of rows)[...new Set((r[2].replace('*','')+' '+CHANGEUP.join(' ')).split(' ').filter(Boolean))].forEach(q=>add(r,q,9+asked.lastIndexOf(q)+(over(q)||SAIDIT[q]?.test(text)?50:0)));
   const x=out.sort((a,b)=>a.p-b.p)[0];if(!x)return null;x.es=x.es.replace(/ Oye, (¿)(.)/,(_,a,c)=>' Oye, '+a+c.toLowerCase());x.en=x.en.replace(/ Hey, (\w)/,(_,c)=>' Hey, '+c.toLowerCase());return x}
 // the microphone leaves out question marks: put them back when the first word gives it away
 const asks=t=>/[?¿]/.test(t)||!/^((y|oye|tú|hola|nacho) )*(te|tienes|quieres|eres|estás|vives|trabajas|bailas|tomas|vas|vienes|puedes|qué|cómo|dónde|de dónde|a qué|cuándo|cuánto|cuál|por qué|quién|hay)( |$)/i.test(t.trim())||/^qué (calor|lind|padre|bien|bueno|rico|onda|frío)/i.test(t.trim())?t:'¿'+t.trim()+'?';
 const YES_=/^(si|claro|claro que si|orale|ok|okay|simon|va)( (si|claro|mucho|un poco|muchisimo|por favor|gracias|me gustan?( mucho)?|me encantan?|quiero|tengo|vamos))*$/,NO_=/^(no|nada|nel|para nada)( (no|gracias|mucho|para nada|me gustan?( mucho)?|quiero|tengo|hoy|puedo|hoy no|yo))*$/;
 async function brainMeans(me,u){const w=norm(u.t).join(' '),yn=me.byAI_&&YESNO[me.lq]?.split(' ');if(yn&&YES_.test(w))return yn[0];if(yn&&NO_.test(w))return yn[1];
+  if(/^(mas o menos|asi asi|regular|a veces|depende|tal vez|quizas?)( |$)/.test(w)&&norm(u.t).length<5)return/how$/.test(me.lq||'')?'feels_bad':'so_so';
   // one of the answers he would have suggested himself
   if(yn&&/^(si|no)\b/.test(w)&&!/^no quiero/.test(w)&&ASKS[me.lq][3].some(x=>norm(x[0]).join(' ')===w))return yn[w.startsWith('si')?0:1];
   // "no quiero una chela por favor" is "No, quiero una chela, por favor": nobody says please to turn something down.
@@ -1634,9 +1667,9 @@ function onlyKnown(me,r,said=''){if(!r||r.teach||r.parts||!r.es)return r;hangK=h
   if(r.end)Object.assign(r,keep.length?{}:{nw:'adiós'}),keep.length||keep.push(['¡Adiós!','Bye!']);
   else if(!keep.some(x=>/\?/.test(x[0]))){const l=shuf(Object.keys(TOPIC).filter(k=>!TOPIC[k].sub&&k!=='mem').flatMap(k=>TOPIC[k].q.map((q,i)=>[k,i,q]))).filter(([,,q])=>/\?/.test(q[0])&&ok(q[0])),z=l.find(([k,,q])=>!(me.tps||[]).includes(k)&&!(me.sent||[]).includes(norm(q[0]).join(' ')))||null;
     if(z){setTopic(me,z[0],z[1]);keep.push(z[2])}else keep.push(['¿Y tú?','And you?'])}
-  jot('left out words she hasn’t met',r.es);r.es=keep.map(x=>x[0]).join(' ');r.en=keep.map(x=>x[1]).join(' ');r.open=undefined;
+  jot('left out words you haven’t met',r.es);r.es=keep.map(x=>x[0]).join(' ');r.en=keep.map(x=>x[1]).join(' ');r.open=undefined;
   if(me.nw&&!has(r.es,me.nw.es))me.nw=null;if(r.nw&&!has(r.es,r.nw))r.nw=undefined;me.lead=keep.at(-1);me.full=[r.es,r.en];me.last=r.es;me.sent=[...(me.sent||[]),norm(r.es).join(' ')].slice(-24);return r}
-const brainHello=(me,h)=>{const r=onlyKnown(me,{es:h[0],en:h[1],nw:me.nw?.es});brainPrep();return[r.es,r.en]};
+const brainHello=(me,h)=>{const r=onlyKnown(me,{es:h[0],en:h[1],nw:me.nw?.es});if(Bn&&brain().state==='on')noteAsk(me,r.es);brainPrep();return[r.es,r.en]};
 const brainTalk=async u=>{const me=ses,r=await brainTalk_(u);brainPrep();return me?.s.hang&&ses===me?onlyKnown(me,r,u.t):r};
 // something she could answer to the question he just asked
 function brainIdea(me){hangK=hangKnows();const W=brainWords(),none=new Set(),said=me.turns.filter(t=>t.r==='u').slice(-4).map(t=>norm(t.t).join(' ')),l=[...(ASKS[me.lq]?.[3]||[]),...(/^and/.test(me.lq)?[['Yo también.','Me too.'],['Tengo hambre.','I’m hungry.']]:[['¿Y tú?','And you?']]),['No sé.','I don’t know.'],['Sí.','Yes.']].filter(x=>!unmet(x[0],W,none).length),x=l.find(x=>!said.includes(norm(x[0]).join(' ')))||l[0];return{es:x[0],en:x[1]}}
@@ -1645,7 +1678,7 @@ function brainStuck(usual){const me=ses;if(!call||!me?.s.hang||me.learn||!me.byA
   const o=$('#idea');if(!o||o.innerHTML)return;const x=brainIdea(me);o.innerHTML=`<p class="quiet">Take your time. You could say:</p><p class="q" lang="es">${esc(x.es)}</p><p class="quiet">${esc(x.en)}</p>`;jot('showed: '+x.es)}
 
 const KEEP=['tp','tq','tps','lead','full','last','sent','nw','nwAt','loose','miss','rough'];
-async function brainTalk_(u){brainWake();const me=ses,on=me.s.hang&&Bn&&brain().state==='on',shut=on&&!me.learn&&!u.inEn;hangK=hangKnows();
+async function brainTalk_(u){if(!u.inEn){const t=tidy(u.t);if(t!==u.t){jot('took it as: '+t);u.t=t}}brainWake();const me=ses,on=me.s.hang&&Bn&&brain().state==='on',shut=on&&!me.learn&&!u.inEn;hangK=hangKnows();
   if(shut)me.learnAt=(me.n||0)+1; // he understands now, so he needn't stop to ask what a word means
   const old=Object.fromEntries(KEEP.map(k=>[k,Array.isArray(me[k])?[...me[k]]:me[k]])),wasNew=me.nw,mine=me.byAI;me.byAI_=mine;me.byAI=0;
   if(shut&&mine&&/^(no (lo )?se|ayuda)$/.test(norm(u.t).join(' '))){const x=brainIdea(me);me.byAI=1;return teachTurn([['en','No worries. You could say:'],['es',x.es,1]],x.es,`You could say that. It means “${x.en}”`,{big:x.es})}
@@ -1683,8 +1716,8 @@ function shortOnes(){const me=ses;if(!me?.s.hang)return[];hangK=hangKnows();cons
   const l=[...(or?[or[1],or[2]].map(x=>cap1(x.trim().replace(/^(quieres|te gustan?|es|eres de) /i,''))+'.'):[]),...(me.byAI?(ASKS[me.lq]?.[3]||[]).map(x=>x[0]):T?.ex&&me.tp!=='name'?[T.ex[0]]:[]),...(/\?/.test(q)&&(!me.byAI||YESNO[me.lq])&&!or&&!/¿(y|qué|cómo|dónde|cuándo|por qué|quién|de dónde|a qué)(?= )/i.test(q)?['Sí.','No.']:[])];
   return[...new Map(l.filter(x=>!unmet(x,W,none).length).map(x=>[norm(x).join(' '),x])).values()].sort((a,b)=>norm(a).length-norm(b).length).slice(0,4)}
 // it heard a voice but not the word: say so, and let her tap it instead of trying forever
-window.__missed=()=>{if(call?.st!=='hear'||call.en||ses?.learn||ses?.hold||call.buf||call.part)return;const o=$('#idea'),l=shortOnes();if(!o)return;
-  o.innerHTML=`<p class="quiet">I heard you, but didn’t catch the word. Say it again${l.length?', or tap it':''}.</p><div class="row" style="justify-content:center">${l.map(x=>`<button class="btn" lang="es" data-a="tapsay" data-t="${esc(x)}">${esc(x)}</button>`).join('')}</div>`;jot('asked her to say it again',l.join(' '))};
+window.__missed=()=>{if(call?.st!=='hear'||call.en||ses?.learn||ses?.hold||call.buf||call.part)return;const o=$('#idea'),l=shortOnes(),more=l.find(x=>norm(x).length>1);if(!o)return;
+  o.innerHTML=`<p class="quiet">I heard you, but missed the word. ${more?`Your phone catches longer answers better, like “${esc(more.replace(/\.$/,''))}”. `:'Say it again'+(l.length?'. ':'.')}${l.length?'Or tap one:':''}</p><div class="row" style="justify-content:center">${l.map(x=>`<button class="btn" lang="es" data-a="tapsay" data-t="${esc(x)}">${esc(x)}</button>`).join('')}</div>`;jot('asked you to say it again',l.join(' '))};
 const tapSay=b=>{if(call?.st!=='hear')return;jot('tapped an answer',b.dataset.t);guesses=[];call.buf=call.part='';call.dirty=0;liveText(b.dataset.t.replace(/[.¿?¡!]/g,''),1);call.send?.()};
 const doneUpTo=()=>{let n=-1;COURSE.every((u,i)=>u.L.every(L=>prog.done[u.k+L.k])&&(n=i,true));return n};
 const hearHim=()=>{hush();window.Native.speakAs('hear'+Date.now(),'¿Qué onda? Soy Nacho. ¿Qué te sirvo hoy?',1,'chuy',true,'es-MX')};
