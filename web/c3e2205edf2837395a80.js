@@ -7,11 +7,26 @@ const keep=()=>{clearTimeout(t);t=0;const d={},at=Date.now();for(const x of Obje
 const soon=()=>{t||=setTimeout(keep,120)};
 P.setItem=function(k,v){set.call(this,k,v);if(this===L&&mine(k))soon()};P.removeItem=function(k){del.call(this,k);if(this===L&&mine(k))soon()};
 window.__keepNow=()=>{if(t)keep()};if(L.getItem('otra')&&!N.kept())keep()}
+// ---- one app again: what was done in the separate Otra test app is added to what is here. Nothing is lost from either.
+try{const N=window.Native,L=localStorage,o=JSON.parse(N.other?.()||'null');if(o?.d?.otra&&o.at>Number(L.getItem('otra-joined')||0)){
+  const mine=JSON.parse(L.getItem('otra')||'{}'),his=JSON.parse(o.d.otra),last=x=>Object.keys(x.prog?.days||{}).sort().at(-1)||'',n=x=>Object.keys(x.prog?.done||{}).length;
+  // the one used last, or further along, decides where the two disagree
+  const newer=last(his)!==last(mine)?last(his)>last(mine):n(his)>=n(mine),hi=newer?his:mine,lo=newer?mine:his,p=hi.prog||{},q=lo.prog||{};
+  const both=(a={},b={},f=(x,y)=>y)=>{const r={...a};for(const k in b)r[k]=k in r?f(r[k],b[k]):b[k];return r},list=(a=[],b=[],k='t')=>{const s=new Set();return[...a,...b].filter(x=>{const y=x?.[k]??JSON.stringify(x);return!s.has(y)&&s.add(y)})};
+  const later=(x,y)=>(y?.[1]||0)>=(x?.[1]||0)?y:x,prog={...q,...p,done:both(q.done,p.done),days:both(q.days,p.days),wm:both(q.wm,p.wm,later),off:both(q.off,p.off),hw:both(q.hw,p.hw),taught:both(q.taught,p.taught),rd:both(q.rd,p.rd,(x,y)=>(y?.n||0)>=(x?.n||0)?y:x),
+    mem:both(q.mem,p.mem,(x,y)=>({...x,...y,n:Math.max(x.n||0,y.n||0),f:list(x.f,y.f)})),mine:list(q.mine,p.mine,'id'),missed:list(q.missed,p.missed),rounds:Math.max(p.rounds||0,q.rounds||0)};
+  const about={...lo.about};for(const k in hi.about||{})if(hi.about[k])about[k]=hi.about[k];
+  if(L.getItem('otra')&&!L.getItem('otra-before'))L.setItem('otra-before',L.getItem('otra'));
+  L.setItem('otra',JSON.stringify({prog,about,phr:both(lo.phr,hi.phr,(x,y)=>(y?.last||0)>=(x?.last||0)?y:x)}));
+  if(newer&&o.d['otra-ses'])L.setItem('otra-ses',o.d['otra-ses']);
+  for(const k in o.d)if(!/^otra(-(at|ver|updno|joined|before|ses))?$/.test(k)&&L.getItem(k)===null)L.setItem(k,o.d[k]);
+  if(!L.getItem('otra-joined')&&o.rasp>=0)N.setRough?.(o.rasp);
+  L.setItem('otra-joined',String(o.at))}}catch(e){console.warn('join',e)}
 const N=window.Native,H={s:[],p:[],f:[]},fire=(k,v)=>H[k].forEach(h=>h(v));let seq=0;
 // ---- mic. One listen = one thing said. A call re-opens it on your turn, so it never hears the character.
 let hints='[]',on=0,live=0,kept=0,paused=0,part='',go=null,timer=0;
 // After a pause many phones start their running transcript again from nothing. Notice that, and keep what came before.
-let head='',cur='',at=0,deaf=0,lastWord=0,tryN=0;
+let head='',cur='',at=0,deaf=0,lastWord=0,tryN=0,heard=0;
 const W=t=>String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9 ]+/g,' ').split(/\s+/).filter(Boolean),
  glue=(a,b)=>(a+' '+b).replace(/\s+/g,' ').trim(),alike=(a='',b='')=>a===b||(a.length>2&&a.slice(0,3)===b.slice(0,3)),
  holds=(b,a)=>a.length?a.filter(w=>b.some(x=>alike(w,x))).length/a.length:1;
@@ -34,8 +49,10 @@ const dictation={
   hint(l){hints=JSON.stringify((l||[]).slice(0,40))},
   // forget everything said so far and listen from the top
   again(){if(!on)return;kept=0;part='';fresh();deaf=1;clearTimeout(timer);N.stopListen();fire('s',{state:'starting'});N.listen(hints)},
-  pause(){paused=1;clearTimeout(timer);N.stopListen()},
-  resume(){paused=0;if(on)N.listen(hints)},
+  // true if the phone will send its finished version shortly
+  finish(){if(on&&!paused&&part&&N.finishListen){N.finishListen();return true}return false},
+  pause(){paused=1;part='';fresh();clearTimeout(timer);N.stopListen()},
+  resume(){paused=0;part='';fresh();heard=0;if(on)N.listen(hints)},
   onState:h=>H.s.push(h),onPartial:h=>H.p.push(h),onFinal:h=>H.f.push(h)};
 // ---- voice
 const say={};
@@ -44,16 +61,17 @@ window.SpeechSynthesisUtterance=function(t){this.text=t;this.rate=1};
 window.__ev=e=>{
   if(e.type==='ear-ready'){deaf=0;setTimeout(()=>{if(on)tryN=0},4000);go?.ok();go=null;if(on)fire('s',{state:'listening'})}
   else if(e.type==='partial'){if(on&&!paused&&!deaf){part=running(e.text);fire('p',{text:part})}}
-  else if(e.type==='talking'){if(on&&!paused&&!deaf)window.__talking?.()}
-  else if(e.type==='final'){if(!on||paused||deaf)return;const[t,al]=settled(e.text||'',e.alts);part='';fire('p',{text:''});if(t)fire('f',{text:' '+t,alts:al.filter(x=>x&&x!==t)});if(live)reopen(80);else if(!t&&!kept)idle('silence')}
-  else if(e.type==='ear-error'){const c=e.code;window.__jot?.(c===6||c===7?'mic heard nothing':'mic error '+c);if(deaf){deaf=0;if(on)setTimeout(()=>{if(on&&!paused)N.listen(hints)},200);return} // it failed before it even opened: try again, don't go silent
+  else if(e.type==='talking'){heard=1;if(on&&!paused&&!deaf)window.__talking?.()}
+  else if(e.type==='final'){if(!on||paused||deaf)return;if(!e.text&&live&&!cur&&!head)return window.__ev({type:'ear-error',code:7});heard=0;const[t,al]=settled(e.text||'',e.alts);part='';if(t&&e.second)window.__jot?.('the second ear got it',t);fire('p',{text:''});if(t)fire('f',{text:' '+t,alts:al.filter(x=>x&&x!==t)});if(live)reopen(80);else if(!t&&!kept)idle('silence')}
+  else if(e.type==='ear-error'){const c=e.code;if(e.voice)heard=1;if(!paused){window.__jot?.(c===6||c===7?(heard?'mic heard a voice but no words'+(e.peak!=null?' (loudness '+e.peak+(e.second?', second ear':'')+')':''):'mic heard nothing'):'mic error '+c);if(live&&heard&&!deaf&&(c===6||c===7))window.__missed?.();if(live&&(c===6||c===7))window.__nothing?.()}heard=0;if(deaf){deaf=0;if(on)setTimeout(()=>{if(on&&!paused)N.listen(hints)},200);return} // it failed before it even opened: try again, don't go silent
     if(kept&&on&&!live){if(window.__quiet?.(Date.now()-lastWord))setTimeout(()=>{if(on&&kept&&!deaf)N.listen(hints)},120);return} // still inside their pause: keep the mic open
-    if((c===6||c===7)&&live&&on){go?.ok();go=null;return paused?0:reopen(150)}
+    if((c===6||c===7)&&live&&on){go?.ok();go=null;return paused?0:reopen(20)}
     // a blip, not the end of the call: try again a few times before saying so
     if(live&&on&&c!==9&&c!==-1&&tryN<4){tryN++;go?.ok();go=null;return paused?0:reopen(300*tryN*tryN)}
     tryN=0;const r=c===9?'not_granted':c===6||c===7?'silence':c===1||c===2||c===4?'offline':c===-1?'no_ears':'failed';
     const g=go;go=null;if(on)idle(r);g?.no({code:r})}
   else if(e.type==='level'){const m=document.getElementById('mic')||document.querySelector('.call.hear .pic');if(m)m.style.boxShadow=`0 0 0 ${Math.max(0,Math.min(26,(e.db+2)*2.4))}px #19b3a855`}
+  else if(e.type==='second')window.__jot?.('no second ear on this phone',String(e.code));
   else if(e.type==='update')window.__upd?.();
   else if(e.type==='live')window.__liveUp?.();
   else if(e.type==='nudge')window.__nudged?.();
