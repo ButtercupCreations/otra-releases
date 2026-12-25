@@ -7,6 +7,21 @@ const keep=()=>{clearTimeout(t);t=0;const d={},at=Date.now();for(const x of Obje
 const soon=()=>{t||=setTimeout(keep,120)};
 P.setItem=function(k,v){set.call(this,k,v);if(this===L&&mine(k))soon()};P.removeItem=function(k){del.call(this,k);if(this===L&&mine(k))soon()};
 window.__keepNow=()=>{if(t)keep()};if(L.getItem('otra')&&!N.kept())keep()}
+// ---- one app again: what was done in the separate Otra test app is added to what is here. Nothing is lost from either.
+try{const N=window.Native,L=localStorage,o=JSON.parse(N.other?.()||'null');if(o?.d?.otra&&o.at>Number(L.getItem('otra-joined')||0)){
+  const mine=JSON.parse(L.getItem('otra')||'{}'),his=JSON.parse(o.d.otra),last=x=>Object.keys(x.prog?.days||{}).sort().at(-1)||'',n=x=>Object.keys(x.prog?.done||{}).length;
+  // the one used last, or further along, decides where the two disagree
+  const newer=last(his)!==last(mine)?last(his)>last(mine):n(his)>=n(mine),hi=newer?his:mine,lo=newer?mine:his,p=hi.prog||{},q=lo.prog||{};
+  const both=(a={},b={},f=(x,y)=>y)=>{const r={...a};for(const k in b)r[k]=k in r?f(r[k],b[k]):b[k];return r},list=(a=[],b=[],k='t')=>{const s=new Set();return[...a,...b].filter(x=>{const y=x?.[k]??JSON.stringify(x);return!s.has(y)&&s.add(y)})};
+  const later=(x,y)=>(y?.[1]||0)>=(x?.[1]||0)?y:x,prog={...q,...p,done:both(q.done,p.done),days:both(q.days,p.days),wm:both(q.wm,p.wm,later),off:both(q.off,p.off),hw:both(q.hw,p.hw),taught:both(q.taught,p.taught),rd:both(q.rd,p.rd,(x,y)=>(y?.n||0)>=(x?.n||0)?y:x),
+    mem:both(q.mem,p.mem,(x,y)=>({...x,...y,n:Math.max(x.n||0,y.n||0),f:list(x.f,y.f)})),mine:list(q.mine,p.mine,'id'),missed:list(q.missed,p.missed),rounds:Math.max(p.rounds||0,q.rounds||0)};
+  const about={...lo.about};for(const k in hi.about||{})if(hi.about[k])about[k]=hi.about[k];
+  if(L.getItem('otra')&&!L.getItem('otra-before'))L.setItem('otra-before',L.getItem('otra'));
+  L.setItem('otra',JSON.stringify({prog,about,phr:both(lo.phr,hi.phr,(x,y)=>(y?.last||0)>=(x?.last||0)?y:x)}));
+  if(newer&&o.d['otra-ses'])L.setItem('otra-ses',o.d['otra-ses']);
+  for(const k in o.d)if(!/^otra(-(at|ver|updno|joined|before|ses))?$/.test(k)&&L.getItem(k)===null)L.setItem(k,o.d[k]);
+  if(!L.getItem('otra-joined')&&o.rasp>=0)N.setRough?.(o.rasp);
+  L.setItem('otra-joined',String(o.at))}}catch(e){console.warn('join',e)}
 const N=window.Native,H={s:[],p:[],f:[]},fire=(k,v)=>H[k].forEach(h=>h(v));let seq=0;
 // ---- mic. One listen = one thing said. A call re-opens it on your turn, so it never hears the character.
 let hints='[]',on=0,live=0,kept=0,paused=0,part='',go=null,timer=0;
