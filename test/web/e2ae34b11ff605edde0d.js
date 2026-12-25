@@ -47,8 +47,8 @@ window.__ev=e=>{
   if(e.type==='ear-ready'){deaf=0;setTimeout(()=>{if(on)tryN=0},4000);go?.ok();go=null;if(on)fire('s',{state:'listening'})}
   else if(e.type==='partial'){if(on&&!paused&&!deaf){part=running(e.text);fire('p',{text:part})}}
   else if(e.type==='talking'){heard=1;if(on&&!paused&&!deaf)window.__talking?.()}
-  else if(e.type==='final'){if(!on||paused||deaf)return;const[t,al]=settled(e.text||'',e.alts);part='';fire('p',{text:''});if(t)fire('f',{text:' '+t,alts:al.filter(x=>x&&x!==t)});if(live)reopen(80);else if(!t&&!kept)idle('silence')}
-  else if(e.type==='ear-error'){const c=e.code;if(!paused){window.__jot?.(c===6||c===7?(heard?'mic heard a voice but no words':'mic heard nothing'):'mic error '+c);if(live&&(c===6||c===7))window.__nothing?.()}heard=0;if(deaf){deaf=0;if(on)setTimeout(()=>{if(on&&!paused)N.listen(hints)},200);return} // it failed before it even opened: try again, don't go silent
+  else if(e.type==='final'){if(!on||paused||deaf)return;if(!e.text&&live&&!cur&&!head)return window.__ev({type:'ear-error',code:7});heard=0;const[t,al]=settled(e.text||'',e.alts);part='';fire('p',{text:''});if(t)fire('f',{text:' '+t,alts:al.filter(x=>x&&x!==t)});if(live)reopen(80);else if(!t&&!kept)idle('silence')}
+  else if(e.type==='ear-error'){const c=e.code;if(e.voice)heard=1;if(!paused){window.__jot?.(c===6||c===7?(heard?'mic heard a voice but no words'+(e.peak!=null?' (loudness '+e.peak+')':''):'mic heard nothing'):'mic error '+c);if(live&&heard&&!deaf&&(c===6||c===7))window.__missed?.();if(live&&(c===6||c===7))window.__nothing?.()}heard=0;if(deaf){deaf=0;if(on)setTimeout(()=>{if(on&&!paused)N.listen(hints)},200);return} // it failed before it even opened: try again, don't go silent
     if(kept&&on&&!live){if(window.__quiet?.(Date.now()-lastWord))setTimeout(()=>{if(on&&kept&&!deaf)N.listen(hints)},120);return} // still inside their pause: keep the mic open
     if((c===6||c===7)&&live&&on){go?.ok();go=null;return paused?0:reopen(20)}
     // a blip, not the end of the call: try again a few times before saying so
