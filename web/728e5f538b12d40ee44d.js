@@ -20,7 +20,6 @@ try{const N=window.Native,L=localStorage,o=JSON.parse(N.other?.()||'null');if(o?
   L.setItem('otra',JSON.stringify({prog,about,phr:both(lo.phr,hi.phr,(x,y)=>(y?.last||0)>=(x?.last||0)?y:x)}));
   if(newer&&o.d['otra-ses'])L.setItem('otra-ses',o.d['otra-ses']);
   for(const k in o.d)if(!/^otra(-(at|ver|updno|joined|before|ses))?$/.test(k)&&L.getItem(k)===null)L.setItem(k,o.d[k]);
-  if(!L.getItem('otra-joined')&&o.rasp>=0)N.setRough?.(o.rasp);
   L.setItem('otra-joined',String(o.at))}}catch(e){console.warn('join',e)}
 const N=window.Native,H={s:[],p:[],f:[]},fire=(k,v)=>H[k].forEach(h=>h(v));let seq=0;
 // ---- mic. One listen = one thing said. A call re-opens it on your turn, so it never hears the character.
@@ -43,7 +42,7 @@ function settled(t,alts){const h=W(head),a=W(cur),b=W(t);let whole=t,pre='';if(t
 const idle=reason=>{on=0;live=0;clearTimeout(timer);if(!window.__keep)N.awake(false);fire('s',{state:'idle',reason})};
 const reopen=ms=>{clearTimeout(timer);timer=setTimeout(()=>{if(on&&live&&!paused)N.listen(hints)},ms)};
 const dictation={
-  start(o={}){on=1;tryN=0;kept=0;live=o.live?1:0;paused=0;part='';fresh();deaf=0;hints=JSON.stringify(o.hints||[]);N.awake(true);fire('s',{state:'starting'});N.listen(hints);
+  start(o={}){on=1;tryN=0;kept=0;live=o.live?1:0;paused=0;part='';fresh();deaf=0;hints=JSON.stringify(o.hints||[]);N.awake(true);if(live)window.__jot?.('mic',N.mic?.()||'old');fire('s',{state:'starting'});N.listen(hints);
     return new Promise((ok,no)=>{go={ok,no}})},
   async stop(){N.stopListen();if(on)idle('stopped')},
   more(){if(on&&!live){kept=1;part='';fresh();N.listen(hints)}},
@@ -63,8 +62,8 @@ window.__ev=e=>{
   if(e.type==='ear-ready'){deaf=0;setTimeout(()=>{if(on)tryN=0},4000);go?.ok();go=null;if(on)fire('s',{state:'listening'})}
   else if(e.type==='partial'){if(on&&!paused&&!deaf){part=running(e.text);fire('p',{text:part})}}
   else if(e.type==='talking'){heard=1;if(on&&!paused&&!deaf)window.__talking?.()}
-  else if(e.type==='final'){if(!on||paused||deaf)return;if(!e.text&&live&&!cur&&!head)return window.__ev({type:'ear-error',code:7});heard=0;const[t,al]=settled(e.text||'',e.alts);part='';if(t&&e.second)window.__jot?.('the second ear got it',t);fire('p',{text:''});if(t)fire('f',{text:' '+t,alts:al.filter(x=>x&&x!==t)});if(live)reopen(80);else if(!t&&!kept)idle('silence')}
-  else if(e.type==='ear-error'){const c=e.code;if(e.voice)heard=1;if(!paused){window.__jot?.(c===6||c===7?(heard?'mic heard a voice but no words'+(e.peak!=null?' (loudness '+e.peak+(e.second?', second ear':'')+')':''):'mic heard nothing'):'mic error '+c);if(live&&heard&&!deaf&&(c===6||c===7))window.__missed?.();if(live&&(c===6||c===7))window.__nothing?.()}heard=0;if(deaf){deaf=0;if(on)setTimeout(()=>{if(on&&!paused)N.listen(hints)},200);return} // it failed before it even opened: try again, don't go silent
+  else if(e.type==='final'){if(!on||paused||deaf)return;if(!e.text&&live&&!cur&&!head)return window.__ev({type:'ear-error',code:7});heard=0;const[t,al]=settled(e.text||'',e.alts);part='';if(t&&(e.second||e.peak!=null))window.__jot?.((e.second?'the second ear got it':'mic got it')+(e.peak!=null?' (loudness '+e.peak+')':''),t);fire('p',{text:''});if(t)fire('f',{text:' '+t,alts:al.filter(x=>x&&x!==t)});if(live)reopen(80);else if(!t&&!kept)idle('silence')}
+  else if(e.type==='ear-error'){const c=e.code;if(e.voice)heard=1;if(!paused){window.__jot?.(c===6||c===7?(heard?'mic heard a voice but no words'+(e.peak!=null?' (loudness '+e.peak+(e.second?', second ear':'')+(e.ms?', '+(e.ms/1000).toFixed(1)+' s':'')+')':''):'mic heard nothing'+(e.peak!=null?' (loudness '+e.peak+')':'')):'mic error '+c);if(live&&heard&&!deaf&&(c===6||c===7))window.__missed?.();if(live&&(c===6||c===7))window.__nothing?.()}heard=0;if(deaf){deaf=0;if(on)setTimeout(()=>{if(on&&!paused)N.listen(hints)},200);return} // it failed before it even opened: try again, don't go silent
     if(kept&&on&&!live){if(window.__quiet?.(Date.now()-lastWord))setTimeout(()=>{if(on&&kept&&!deaf)N.listen(hints)},120);return} // still inside their pause: keep the mic open
     if((c===6||c===7)&&live&&on){go?.ok();go=null;return paused?0:reopen(20)}
     // a blip, not the end of the call: try again a few times before saying so
@@ -72,9 +71,10 @@ window.__ev=e=>{
     tryN=0;const r=c===9?'not_granted':c===6||c===7?'silence':c===1||c===2||c===4?'offline':c===-1?'no_ears':'failed';
     const g=go;go=null;if(on)idle(r);g?.no({code:r})}
   else if(e.type==='level'){const m=document.getElementById('mic')||document.querySelector('.call.hear .pic');if(m)m.style.boxShadow=`0 0 0 ${Math.max(0,Math.min(26,(e.db+2)*2.4))}px #19b3a855`}
-  else if(e.type==='second')window.__jot?.('no second ear on this phone',String(e.code));
+  else if(e.type==='second')window.__jot?.('no second ear on this phone, error '+e.code);
   else if(e.type==='update')window.__upd?.();
   else if(e.type==='live')window.__liveUp?.();
+  else if(e.type==='file')window.__file?.(e);
   else if(e.type==='nudge')window.__nudged?.();
   else if(e.type==='away'){window.__keepNow?.();if(on)idle('hidden');window.__away?.()}
   else if(e.type==='said'){const u=say[e.id];delete say[e.id];u?.onend?.()}};
