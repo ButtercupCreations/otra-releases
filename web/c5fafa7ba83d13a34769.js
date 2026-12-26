@@ -2,8 +2,23 @@
 {
 // ---- a second copy of your progress, kept by the phone itself. Whichever is newer wins.
 {const N=window.Native,L=localStorage,P=Storage.prototype,set=P.setItem,del=P.removeItem,mine=k=>String(k).startsWith('otra');let t=0;
-try{const k=JSON.parse(N.kept()||'null');if(k&&k.at>Number(L.getItem('otra-at')||0)){for(const x of Object.keys(L))if(mine(x)&&!(x in k.d))del.call(L,x);for(const x in k.d)set.call(L,x,k.d[x]);set.call(L,'otra-at',String(k.at))}}catch{}
-const keep=()=>{clearTimeout(t);t=0;const d={},at=Date.now();for(const x of Object.keys(L))if(mine(x)&&x!=='otra-at')d[x]=L.getItem(x);if(!d.otra)return;set.call(L,'otra-at',String(at));N.keep(JSON.stringify({at,d}))};
+try{const k=JSON.parse(N.kept()||'null');if(k&&k.at>Number(L.getItem('otra-at')||0)){for(const x of Object.keys(L))if(mine(x)&&!(x in k.d)&&!/^otra-(day|dayat|bad)$/.test(x))del.call(L,x);for(const x in k.d)set.call(L,x,k.d[x]);set.call(L,'otra-at',String(k.at))}
+  // Progress that can't be read is never thrown away or written over: the phone's copy steps in, then yesterday's. What was there is kept as otra-bad.
+  const obj=o=>!!o&&typeof o==='object'&&!Array.isArray(o),read=s=>{try{const o=JSON.parse(s);return obj(o)&&obj(o.prog)?o:null}catch{return null}},was=L.getItem('otra');let o=read(was);
+  if(was&&!o){set.call(L,'otra-bad',was);const from=[k?.d?.otra,L.getItem('otra-day')].find(read);del.call(L,'otra-ses');if(from){set.call(L,'otra',from);o=read(from)}else del.call(L,'otra')}
+  if(o){const now=Date.now(),d=new Date(now).toDateString(),before=JSON.stringify(o),p=o.prog;
+    // one odd value can't take the app down with it: each part has to be the kind of thing it should be
+    for(const x of ['done','days','sk','wm','off','mem','rd','hw','taught'])if(x in p&&!obj(p[x]))delete p[x];for(const x of ['mine','missed','right'])if(x in p&&!Array.isArray(p[x]))delete p[x];
+    if('ab' in p&&!(obj(p.ab)&&isFinite(p.ab.say)&&isFinite(p.ab.ear)&&p.ab.say!==null&&p.ab.ear!==null))delete p.ab;for(const x of ['lv','rounds'])if(x in p&&typeof p[x]!=='number')delete p[x];
+    if(!obj(o.about))o.about={};if('into' in o.about&&!(Array.isArray(o.about.into)&&o.about.into.length))delete o.about.into;for(const x of ['name','from','work','likes'])if(x in o.about&&typeof o.about[x]!=='string')delete o.about[x];
+    // and nothing was practiced in the future: a clock that was wrong for a day would stop the reviews for as long
+    for(const w in p.wm||{}){const m=p.wm[w];if(!Array.isArray(m)||!(m[0]>0)||typeof m[1]!=='number')delete p.wm[w];else if(m[1]>now)m[1]=now}
+    if(!obj(o.phr))o.phr={};for(const x in o.phr){const q=o.phr[x];if(!obj(q)||typeof q.es!=='string'||!q.es||typeof q.en!=='string')delete o.phr[x];else{if(!(q.h>0))q.h=.6;if(!(q.last<=now))q.last=now}}
+    const after=JSON.stringify(o);if(after!==before)set.call(L,'otra',after);
+    // a copy from the start of each day, to go back to
+    if(L.getItem('otra-dayat')!==d){set.call(L,'otra-day',after);set.call(L,'otra-dayat',d)}}
+}catch(e){console.warn('progress',e)}
+const keep=()=>{clearTimeout(t);t=0;const d={},at=Date.now();for(const x of Object.keys(L))if(mine(x)&&!/^otra-(at|day|dayat|bad)$/.test(x))d[x]=L.getItem(x);if(!d.otra)return;set.call(L,'otra-at',String(at));N.keep(JSON.stringify({at,d}))};
 const soon=()=>{t||=setTimeout(keep,120)};
 P.setItem=function(k,v){set.call(this,k,v);if(this===L&&mine(k))soon()};P.removeItem=function(k){del.call(this,k);if(this===L&&mine(k))soon()};
 window.__keepNow=()=>{if(t)keep()};if(L.getItem('otra')&&!N.kept())keep()}
@@ -42,11 +57,11 @@ function settled(t,alts){const h=W(head),a=W(cur),b=W(t);let whole=t,pre='';if(t
 const idle=reason=>{on=0;live=0;clearTimeout(timer);if(!window.__keep)N.awake(false);fire('s',{state:'idle',reason})};
 const reopen=ms=>{clearTimeout(timer);timer=setTimeout(()=>{if(on&&live&&!paused)N.listen(hints)},ms)};
 const dictation={
-  start(o={}){on=1;tryN=0;kept=0;live=o.live?1:0;paused=0;part='';fresh();deaf=0;hints=JSON.stringify(o.hints||[]);N.awake(true);if(live)window.__jot?.('mic',N.mic?.()||'old');fire('s',{state:'starting'});N.listen(hints);
+  start(o={}){on=1;tryN=0;kept=0;live=o.live?1:0;paused=0;part='';fresh();deaf=0;hints=JSON.stringify((o.hints||[]).filter(Boolean));N.want?.(o.want||'');N.awake(true);if(live)window.__jot?.('mic',N.mic?.()||'old');fire('s',{state:'starting'});N.listen(hints);
     return new Promise((ok,no)=>{go={ok,no}})},
   async stop(){N.stopListen();if(on)idle('stopped')},
   more(){if(on&&!live){kept=1;part='';fresh();N.listen(hints)}},
-  hint(l){hints=JSON.stringify((l||[]).slice(0,40))},
+  hint(l){hints=JSON.stringify((l||[]).filter(Boolean).slice(0,40))},
   // forget everything said so far and listen from the top
   again(){if(!on)return;kept=0;part='';fresh();deaf=1;clearTimeout(timer);N.stopListen();fire('s',{state:'starting'});N.listen(hints)},
   // true if the phone will send its finished version shortly
@@ -74,8 +89,14 @@ window.__ev=e=>{
   else if(e.type==='second')window.__jot?.('no second ear on this phone, error '+e.code);
   else if(e.type==='update')window.__upd?.();
   else if(e.type==='live')window.__liveUp?.();
+  else if(e.type==='file')window.__file?.(e);
   else if(e.type==='nudge')window.__nudged?.();
   else if(e.type==='away'){window.__keepNow?.();if(on)idle('hidden');window.__away?.()}
   else if(e.type==='said'){const u=say[e.id];delete say[e.id];u?.onend?.()}};
+// ---- the page didn't come up: say so, and give a way back in. Never just an empty screen
+setTimeout(()=>{const a=document.getElementById('app');if(a&&a.children.length)return;const L=localStorage,day=L.getItem('otra-day'),o=document.createElement('div');o.id='rescue';o.style.cssText='position:fixed;inset:0;z-index:99;background:#8a0c44;color:#fff;font:17px/1.5 Figtree,sans-serif;padding:80px 26px';
+  o.innerHTML='<h1 style="font-size:30px;line-height:1.15;margin:0 0 12px">Otra didn’t start</h1><p style="margin:0 0 22px">Your progress is saved on this phone.</p>';
+  const btn=(t,f)=>{const b=document.createElement('button');b.textContent=t;b.style.cssText='display:block;width:100%;margin:0 0 12px;padding:15px;border:0;border-radius:14px;background:#ffc02e;color:#2a0a1a;font:700 18px Figtree,sans-serif';b.onclick=f;o.append(b)};
+  btn('Try again',()=>{L.removeItem('otra-ses');location.reload()});if(day&&day!==L.getItem('otra'))btn('Go back to how it was this morning',()=>{L.setItem('otra-bad',L.getItem('otra')||'');L.setItem('otra',day);L.removeItem('otra-ses');window.__keepNow?.();location.reload()});document.body.append(o)},8000);
 window.claude={use:async n=>({dictation})[n]||null};
 }
